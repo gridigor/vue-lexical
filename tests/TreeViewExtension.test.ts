@@ -158,7 +158,10 @@ describe('TreeViewExtension', () => {
     await appendState(editor, 'third')
 
     await wrapper.get('.time-travel').trigger('click')
-    expect(rootElement.contentEditable).toBe('false')
+    // Time travel freezes the editor itself rather than writing the attribute:
+    // the surface renders contenteditable, aria-readonly and tabindex from this
+    // state, so a direct DOM write would be undone by the next render.
+    expect(editor.isEditable()).toBe(false)
     expect(wrapper.get('.panel').element).toBeInstanceOf(HTMLDivElement)
     expect(wrapper.get('.slider').attributes('min')).toBe('1')
     expect(wrapper.findAll('.panel-button').map((button) => button.text())).toEqual([
@@ -191,7 +194,7 @@ describe('TreeViewExtension', () => {
 
     await wrapper.findAll('.panel-button')[1]!.trigger('click')
     await settleTreeView()
-    expect(rootElement.contentEditable).toBe('true')
+    expect(editor.isEditable()).toBe(true)
     expect(wrapper.find('.panel').exists()).toBe(false)
     expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe(
       'initial\n\nsecond\n\nthird',
@@ -289,6 +292,68 @@ describe('TreeViewExtension', () => {
     )
     await settleTreeView()
     expect(wrapper.get('pre').text()).toContain('error failure')
+    wrapper.unmount()
+  })
+
+  it('restores the editable state captured on entry when leaving time travel', async () => {
+    const editor = createTestEditor('read only')
+    editor.setEditable(false)
+    const wrapper = mount(TreeView, {
+      props: {
+        editor,
+        timeTravelButtonClassName: 'time-travel',
+        timeTravelPanelButtonClassName: 'panel-button',
+      },
+    })
+    await settleTreeView()
+    await appendState(editor, 'second')
+    await appendState(editor, 'third')
+
+    await wrapper.get('.time-travel').trigger('click')
+    expect(editor.isEditable()).toBe(false)
+
+    await wrapper.findAll('.panel-button').at(-1)!.trigger('click')
+    await settleTreeView()
+    // Entry captured a read-only editor, so leaving restores that rather than
+    // handing back an editable editor the host never asked for.
+    expect(editor.isEditable()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('restores the editable state when unmounted during time travel', async () => {
+    const editor = createTestEditor('unmounted travel')
+    const wrapper = mount(TreeView, {
+      props: { editor, timeTravelButtonClassName: 'time-travel' },
+    })
+    await settleTreeView()
+    await appendState(editor, 'second')
+    await appendState(editor, 'third')
+
+    await wrapper.get('.time-travel').trigger('click')
+    expect(editor.isEditable()).toBe(false)
+
+    wrapper.unmount()
+    // The frozen editor outlives the view, so the freeze must not outlive it.
+    expect(editor.isEditable()).toBe(true)
+  })
+
+  it('restores the replaced editor when the editor prop changes during time travel', async () => {
+    const firstEditor = createTestEditor('first travel')
+    const secondEditor = createTestEditor('second travel')
+    const wrapper = mount(TreeView, {
+      props: { editor: firstEditor, timeTravelButtonClassName: 'time-travel' },
+    })
+    await settleTreeView()
+    await appendState(firstEditor, 'second')
+    await appendState(firstEditor, 'third')
+
+    await wrapper.get('.time-travel').trigger('click')
+    expect(firstEditor.isEditable()).toBe(false)
+
+    await wrapper.setProps({ editor: secondEditor })
+    await settleTreeView()
+    expect(firstEditor.isEditable()).toBe(true)
+    expect(secondEditor.isEditable()).toBe(true)
     wrapper.unmount()
   })
 })

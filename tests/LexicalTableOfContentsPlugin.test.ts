@@ -1,5 +1,13 @@
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text'
-import { $createParagraphNode, $createTextNode, $getNodeByKey, $getRoot } from 'lexical'
+import {
+  $applyNodeReplacement,
+  $createParagraphNode,
+  $createTextNode,
+  $getEditor,
+  $getNodeByKey,
+  $getRoot,
+  TextNode,
+} from 'lexical'
 import type { LexicalEditor, NodeKey } from 'lexical'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -13,6 +21,32 @@ import {
 
 const onError = (error: Error) => {
   throw error
+}
+
+// Reports whether a read gave it an active editor. Node code is free to reach
+// for the editor, so the plugin has to read through the editor rather than
+// through the bare editor state.
+class EditorProbeTextNode extends TextNode {
+  static getType(): string {
+    return 'table-of-contents-editor-probe'
+  }
+
+  static clone(node: EditorProbeTextNode): EditorProbeTextNode {
+    return new EditorProbeTextNode(node.getStoredText(), node.getKey())
+  }
+
+  getTextContent(): string {
+    try {
+      $getEditor()
+      return 'active editor'
+    } catch {
+      return 'no active editor'
+    }
+  }
+
+  getStoredText(): string {
+    return super.getTextContent()
+  }
 }
 
 async function flushEditor(): Promise<void> {
@@ -120,6 +154,64 @@ describe('LexicalTableOfContentsPlugin', () => {
     activeEditor.update(() => {
       $getRoot().clear()
     })
+  })
+
+  it('reads headings with an active editor', async () => {
+    let editor: LexicalEditor | undefined
+    let entries: TableOfContentsEntry[] = []
+
+    const CaptureEditor = defineComponent({
+      setup() {
+        editor = useLexicalComposer()
+        return () => null
+      },
+    })
+
+    const wrapper = mount(LexicalComposer, {
+      props: {
+        initialConfig: {
+          namespace: 'table-of-contents-active-editor',
+          nodes: [HeadingNode, EditorProbeTextNode],
+          onError,
+          editorState: () => {
+            $getRoot().append(
+              $createHeadingNode('h1').append(
+                $applyNodeReplacement(new EditorProbeTextNode('probe')),
+              ),
+            )
+          },
+        },
+      },
+      slots: {
+        default: () => [
+          h(CaptureEditor),
+          h(TableOfContentsPlugin, null, {
+            default: (slotProps: { tableOfContents: TableOfContentsEntry[] }) => {
+              entries = slotProps.tableOfContents
+              return null
+            },
+          }),
+        ],
+      },
+    })
+    await flushEditor()
+
+    expect(entries.map((entry) => entry[1])).toEqual(['active editor'])
+
+    // The update listener reads the state it is handed, which must also carry
+    // the editor.
+    editor!.update(
+      () => {
+        $getRoot().append(
+          $createHeadingNode('h2').append($applyNodeReplacement(new EditorProbeTextNode('second'))),
+        )
+      },
+      { discrete: true },
+    )
+    await flushEditor()
+
+    expect(entries.map((entry) => entry[1])).toEqual(['active editor', 'active editor'])
+    wrapper.unmount()
   })
 
   it('requires HeadingNode and supports an omitted slot', () => {

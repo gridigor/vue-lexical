@@ -8,26 +8,32 @@
     "generate": "nuxt generate",
     "generate:pages": "nuxt generate --preset github_pages",
     "postinstall": "nuxt prepare",
-    "typecheck": "nuxt prepare && vue-tsgo --project .nuxt/tsconfig.json"
+    "typecheck": "nuxt prepare && vue-tsgo --project .nuxt/tsconfig.app.json && tsc --noEmit --project .nuxt/tsconfig.node.json && tsc --noEmit --project .nuxt/tsconfig.server.json"
   },
   "dependencies": {
     "@gridigor/vue-lexical": "file:../..",
-    "@lexical/hashtag": "^0.53.0",
-    "@lexical/link": "^0.53.0",
-    "@lexical/list": "^0.53.0",
-    "@lexical/markdown": "^0.53.0",
-    "@lexical/overflow": "^0.53.0",
-    "@lexical/rich-text": "^0.53.0",
-    "@lexical/selection": "^0.53.0",
-    "@lexical/yjs": "^0.53.0",
-    "@lucide/vue": "^1.24.0",
-    "lexical": "^0.53.0",
-    "nuxt": "^4.4.8",
-    "vue": "^3.5.39",
+    "@lexical/hashtag": "^0.54.0",
+    "@lexical/link": "^0.54.0",
+    "@lexical/list": "^0.54.0",
+    "@lexical/markdown": "^0.54.0",
+    "@lexical/overflow": "^0.54.0",
+    "@lexical/rich-text": "^0.54.0",
+    "@lexical/selection": "^0.54.0",
+    "@lexical/yjs": "^0.54.0",
+    "@lucide/vue": "^1.87.0",
+    "lexical": "^0.54.0",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
     "yjs": "^13.6.31"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
     "vue-tsgo": "^0.3.0"
+  },
+  "overrides": {
+    "nuxt": {
+      "minimatch": "^11.0.10",
+      "tar": "^8.1.0"
+    }
   }
 }

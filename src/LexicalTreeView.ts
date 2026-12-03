@@ -150,6 +150,8 @@ export const TreeView = defineComponent({
     let playbackTimeout: ReturnType<typeof setTimeout> | undefined
     let lastEditorState: EditorState | null = null
     let generationId = 0
+    let isTimeTraveling = false
+    let editableBeforeTimeTravel = true
 
     const setTreeElement = (value: Element | ComponentPublicInstance | null) => {
       if (treeElement !== null) {
@@ -267,8 +269,11 @@ export const TreeView = defineComponent({
     })
     watch(
       () => props.editor,
-      (editor) => {
+      (editor, previousEditor) => {
         const rawEditor = toRaw(editor)
+        // The editor being replaced keeps whatever editable state it had before
+        // this view froze it; only this view's own freeze is undone.
+        thawEditor(toRaw(previousEditor))
         if (treeElement !== null) {
           treeElement.__lexicalEditor = rawEditor
         }
@@ -284,6 +289,7 @@ export const TreeView = defineComponent({
     onUnmounted(() => {
       generationId += 1
       stopPlayback()
+      thawEditor(getEditor())
       unregisterEditor?.()
       setTreeElement(null)
     })
@@ -297,11 +303,34 @@ export const TreeView = defineComponent({
       generateTree(showExportDOM.value)
     }
 
-    const enterTimeTravel = () => {
-      const rootElement = getEditor().getRootElement()
-      if (rootElement !== null) {
-        rootElement.contentEditable = 'false'
+    // The editable state belongs to the editor: the surface renders its
+    // contenteditable attribute, and derives aria-readonly, tabindex and the
+    // resolved role, from editor.isEditable(), and re-derives them on its next
+    // render. Writing the attribute straight to the DOM leaves the editor
+    // believing it is editable and lets the next render unfreeze a historical
+    // editor state, so time travel toggles the editor itself.
+    const freezeEditor = () => {
+      const editor = getEditor()
+      if (!isTimeTraveling) {
+        editableBeforeTimeTravel = editor.isEditable()
       }
+      isTimeTraveling = true
+      editor.setEditable(false)
+    }
+
+    // Leaving restores the state captured on entry rather than assuming
+    // editable, so time travel over an already read-only editor leaves it
+    // read-only.
+    const thawEditor = (editor: LexicalEditor) => {
+      if (!isTimeTraveling) {
+        return
+      }
+      isTimeTraveling = false
+      editor.setEditable(editableBeforeTimeTravel)
+    }
+
+    const enterTimeTravel = () => {
+      freezeEditor()
       playingIndex.value = timeStampedEditorStates.value.length - 1
       timeTravelEnabled.value = true
     }
@@ -316,10 +345,7 @@ export const TreeView = defineComponent({
     }
 
     const exitTimeTravel = () => {
-      const rootElement = getEditor().getRootElement()
-      if (rootElement !== null) {
-        rootElement.contentEditable = 'true'
-      }
+      thawEditor(getEditor())
       const index = timeStampedEditorStates.value.length - 1
       const state = timeStampedEditorStates.value[index]
       if (state !== undefined) {

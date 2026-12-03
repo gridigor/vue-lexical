@@ -1,7 +1,7 @@
 # Intentional Vue API differences
 
-`@gridigor/vue-lexical@1.53.0` mirrors the editor behavior and public building
-blocks of `@lexical/react@0.53.0`, but framework-specific rendering contracts
+`@gridigor/vue-lexical@1.54.0` mirrors the editor behavior and public building
+blocks of `@lexical/react@0.54.0`, but framework-specific rendering contracts
 use Vue primitives. These differences are intentional and are not missing
 parity.
 

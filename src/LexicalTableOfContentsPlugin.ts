@@ -50,7 +50,7 @@ export const TableOfContentsPlugin = defineComponent({
     let unregister: (() => void) | undefined
 
     const updateTableOfContents = (editorState: EditorState) => {
-      const next = editorState.read(() => {
+      const next = editor.read(editorState, () => {
         const entries: TableOfContentsEntry[] = []
         $collectHeadings($getRoot(), entries)
         return entries

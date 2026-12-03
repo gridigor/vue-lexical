@@ -28,7 +28,9 @@ export default defineNuxtConfig({
       yjs: yjsAlias,
     },
     externals: {
-      inline: ['lexical', 'yjs', /^@lexical\//],
+      // lib0 arrives with yjs: inlining yjs while leaving its dependency
+      // external makes Rollup see the same lib0 module both ways and fail.
+      inline: ['lexical', 'yjs', 'lib0', /^@lexical\//, /^lib0\//],
     },
   },
   vite: {
@@ -42,7 +44,7 @@ export default defineNuxtConfig({
     // Bundled by Vite rather than left for Nitro to resolve, so that the
     // dedupe above also governs the server build.
     ssr: {
-      noExternal: ['lexical', ...lexicalPackages, 'yjs'],
+      noExternal: ['lexical', ...lexicalPackages, 'yjs', 'lib0'],
     },
   },
 })

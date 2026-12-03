@@ -1,11 +1,58 @@
 # Changelog
 
-## Unreleased
+## 1.54.0
 
+- Updated the supported dependency line and complete public API parity baseline
+  to `@lexical/react@0.54.0` and Lexical `0.54.x`. Upstream added and removed no
+  entrypoints in this release, so all 60 stay mapped, and no entrypoint this
+  library mirrors gained or lost a public symbol.
+- `TreeView` time travel freezes the editor through `setEditable` instead of
+  writing `contentEditable` onto the root element. The surface renders its
+  `contenteditable` attribute, and derives `aria-readonly`, `tabindex` and the
+  resolved `role`, from the editor's editable state, so the direct DOM write
+  left the editor believing it was editable and let the next render unfreeze a
+  historical editor state. Leaving time travel now restores the editable state
+  captured on entry rather than assuming editable, so time travel over an
+  already read-only editor leaves it read-only, and unmounting the view or
+  replacing its `editor` prop mid-travel restores the frozen editor as well.
+- `TableOfContentsPlugin` and `useLexicalIsTextContentEmpty` read the editor
+  state handed to their update listener through the editor rather than through
+  the state alone, so node code called during those reads sees an active editor
+  as it does everywhere else.
+- `useLexicalSlotRef` is no longer documented as experimental, following
+  upstream.
 - `useLexicalComposerContext` and `useCollaborationContext` no longer let Vue
   warn about the missing injection before they throw. Used outside their
   provider they still throw the same error, but development builds no longer
   print Vue's vague `injection "Symbol(...)" not found` ahead of it.
+- `DraggableBlockPlugin` needed no change: upstream switched its drag and drop
+  handlers from `pageY` to `clientY` in this release, which is what this port
+  has compared against `getBoundingClientRect()` since it was written.
+- Verified all 60 upstream entrypoints, the packed-package consumer, and the
+  Vue/Nuxt examples against Lexical 0.54, including a single-instance check of
+  the Nuxt client and Nitro server bundles and an SSR smoke test.
+- Updated every remaining dependency to its current release and cleared all
+  known advisories from the repository, the packed-package consumer and both
+  examples. The library itself has no runtime dependency beyond Lexical, Vue
+  and Yjs, so none of this changes what a consumer installs.
+  - Root tooling moved to Vitest 5, Vite 8.4, oxlint 1.96, oxfmt 0.81,
+    Playwright 1.65 and Vue 3.5.47; TypeScript and `vue-tsgo` were already
+    current. Vitest 5 needed no configuration change. The advisories that appeared since 1.53.0
+    are cleared by raising the `js-beautify` `glob` and `minimatch` overrides
+    and pinning `@vitest/browser` to a patched `ws`.
+  - The Vue example moved to Vite 8.4, which clears its one high advisory.
+    Vite's bundled `shell-quote` carries JSDoc `@import` tags that `vue-tsgo`
+    rejects with TS1473, so `vite.config.ts` moved out of the app project and
+    into `tsconfig.node.json`, checked with `tsc`. Both files are still
+    type-checked, each by the checker that can read it.
+  - The Nuxt example moved to Nuxt 4.7, taking it from 29 advisories (6
+    critical, 10 high) to none, with `minimatch` and `tar` overridden to
+    patched releases. Nitro no longer tolerated `yjs` being inlined while its
+    `lib0` dependency stayed external, so `lib0` is inlined with it. The
+    typecheck now runs over Nuxt's own generated app, node and server projects
+    instead of the combined one, which covers the same files and lets
+    `nuxt.config.ts` be checked by `tsc`. Build, static generate, SSR and the
+    single-Yjs-instance check all pass.
 
 ## 1.53.0
 

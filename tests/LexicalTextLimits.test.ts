@@ -1,9 +1,11 @@
 import { $createOverflowNode, $isOverflowNode, OverflowNode } from '@lexical/overflow'
 import type { LexicalEditor } from 'lexical'
 import {
+  $applyNodeReplacement,
   $create,
   $createParagraphNode,
   $createTextNode,
+  $getEditor,
   $getRoot,
   $getSelection,
   $isElementNode,
@@ -12,6 +14,7 @@ import {
   $setSelection,
   createEditor,
   DecoratorNode,
+  TextNode,
   DELETE_CHARACTER_COMMAND,
   type EditorConfig,
   type NodeKey,
@@ -37,6 +40,31 @@ import {
 
 const onError = (error: Error) => {
   throw error
+}
+
+// Counts as text only while a read gives it an active editor, so an emptiness
+// check that reads the bare editor state sees an empty root instead.
+class EmptinessProbeTextNode extends TextNode {
+  static getType(): string {
+    return 'emptiness-editor-probe'
+  }
+
+  static clone(node: EmptinessProbeTextNode): EmptinessProbeTextNode {
+    return new EmptinessProbeTextNode(node.getStoredText(), node.getKey())
+  }
+
+  getTextContent(): string {
+    try {
+      $getEditor()
+      return super.getTextContent()
+    } catch {
+      return ''
+    }
+  }
+
+  getStoredText(): string {
+    return super.getTextContent()
+  }
 }
 
 class TextSlotNode extends DecoratorNode<null> {
@@ -254,6 +282,52 @@ describe('text limit plugins', () => {
     replaceText(editor!, ' x ')
     await flushEditorUpdates()
     expect(isTrimmedEmpty?.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('tracks emptiness with an active editor', async () => {
+    let editor: LexicalEditor | undefined
+    let isEmpty: Readonly<Ref<boolean>> | undefined
+    const CaptureState = defineComponent({
+      setup() {
+        editor = useLexicalComposer()
+        isEmpty = useLexicalIsTextContentEmpty(editor, false)
+        return () => null
+      },
+    })
+    const wrapper = mount(LexicalComposer, {
+      props: {
+        initialConfig: {
+          namespace: 'empty-content-active-editor',
+          nodes: [EmptinessProbeTextNode],
+          onError,
+          editorState: () => {
+            $getRoot().append(
+              $createParagraphNode().append($applyNodeReplacement(new EmptinessProbeTextNode('x'))),
+            )
+          },
+        },
+      },
+      slots: { default: () => h(CaptureState) },
+    })
+    await nextTick()
+
+    expect(isEmpty?.value).toBe(false)
+
+    // The update listener reads the state it is handed, which must carry the
+    // editor just as the initial read does.
+    editor!.update(
+      () => {
+        const paragraph = $getRoot().getLastChild()
+        if ($isElementNode(paragraph)) {
+          paragraph.append($applyNodeReplacement(new EmptinessProbeTextNode('y')))
+        }
+      },
+      { discrete: true },
+    )
+    await flushEditorUpdates()
+
+    expect(isEmpty?.value).toBe(false)
     wrapper.unmount()
   })
 

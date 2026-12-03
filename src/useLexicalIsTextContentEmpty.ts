@@ -16,7 +16,10 @@ export function useLexicalIsTextContentEmpty(
   onMounted(() => {
     isEmpty.value = readIsEmpty()
     unregister = editor.registerUpdateListener(({ editorState }) => {
-      isEmpty.value = editorState.read($isRootTextContentEmptyCurry(editor.isComposing(), trim))
+      isEmpty.value = editor.read(
+        editorState,
+        $isRootTextContentEmptyCurry(editor.isComposing(), trim),
+      )
     })
   })
   onUnmounted(() => unregister?.())
